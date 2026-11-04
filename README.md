@@ -63,6 +63,7 @@ Each edition is available as `.dsk` (800K floppy image), `.hqx` (BinHex archive)
 **Display**
 - 14 built-in [themes](#themes) with 256-color support on System 7 ([create your own](docs/THEMES.md))
 - 8 fonts with size selection (9, 10, 12, 14)
+- Horizontal scrolling, or Wrap Long Lines for text pages (Options menu)
 - Double-buffered rendering with SICN/cicn icons
 - Auto-detected UTF-8 and CP437 decoding to Mac Roman, with Unicode glyph fallbacks
 

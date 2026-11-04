@@ -46,6 +46,7 @@ set(GEOMYS_SOURCES
     src/dialogs.c
     src/browser.c
     src/content.c
+    src/wrap.c
     src/history.c
     src/settings.c
     src/connection.c

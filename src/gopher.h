@@ -113,6 +113,20 @@ typedef struct {
 	long        *text_lines;    /* byte offsets of each line start */
 	short       text_line_count;
 	short       text_lines_capacity; /* current line index allocation */
+
+	/* Line wrap index (content.c). wrap_first[L] is the first screen
+	 * row of source line L, for L in [0, wrap_lines], so
+	 * wrap_first[wrap_lines] == wrap_rows. Built for the wrap width
+	 * and font below; NewPtr-allocated, freed with the page. */
+	short       *wrap_first;
+	short       wrap_cap;       /* entries allocated in wrap_first */
+	short       wrap_lines;     /* source lines indexed */
+	short       wrap_rows;      /* screen rows for those lines */
+	short       wrap_width;     /* pixel width the index was built for */
+	short       wrap_font_id;
+	short       wrap_font_size;
+	long        wrap_text_len;  /* text_len when last extended */
+	Boolean     wrap_utf8;      /* built with UTF-8 byte widths */
 	Boolean     text_truncated; /* content hit the cap and was clipped */
 	Boolean     text_line_start; /* receive parser is at a line start */
 	Boolean     utf8_confirmed; /* page shown to be UTF-8 (relax CP437 guard) */
@@ -179,6 +193,9 @@ void gopher_init(GopherState *gs);
 
 /* Clean up gopher state — call before quit */
 void gopher_cleanup(GopherState *gs);
+
+/* Free the line wrap index (content.c builds it over text_lines) */
+void gopher_free_wrap(GopherState *gs);
 
 /* Navigate to a Gopher URL. Returns true if connection started. */
 Boolean gopher_navigate(GopherState *gs, const char *host,

@@ -5,7 +5,7 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
-#define PREFS_VERSION    8
+#define PREFS_VERSION    9
 #define MAX_FAVORITES    20
 
 /* Page display styles — each mimics a classic Gopher client convention. */
@@ -37,6 +37,8 @@ typedef struct {
 	short           show_status_bar;  /* 1=show (default), 0=hide */
 	/* --- v6 field: Gopher+ protocol support --- */
 	short           gopher_plus;  /* 1=enabled, 0=disabled (default) */
+	/* --- v9 field: wrap long lines on text pages --- */
+	short           wrap_lines;   /* 1=wrap, 0=scroll horizontally (default) */
 	/* NOTE: always append new fields here, never insert above */
 } GeomysPrefs;
 

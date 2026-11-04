@@ -17,6 +17,7 @@
 #include "gopher_types.h"
 #include "macutil.h"
 #include "settings.h"
+#include "wrap.h"
 
 extern GeomysPrefs g_prefs;
 
@@ -97,7 +98,8 @@ print_text_page(GopherState *gs, TPPrPort prPort,
 	Rect rPage;
 	short row_height, rows_per_page;
 	short line, page_num, row_on_page;
-	short font_ascent;
+	short font_ascent, avail, seg;
+	Boolean utf8;
 
 	rPage = (*g_print_rec)->prInfo.rPage;
 
@@ -107,6 +109,21 @@ print_text_page(GopherState *gs, TPPrPort prPort,
 
 	TextFont(g_prefs.font_id);
 	TextSize(g_prefs.font_size);
+
+	/* Paper can't scroll: long lines always wrap at the printable
+	 * width, whatever the on-screen Wrap Long Lines setting. Widths
+	 * are measured in the printer port, then dropped so the screen
+	 * re-measures its own. */
+	avail = rPage.right - rPage.left;
+	wrap_flush_widths();
+	wrap_load_widths(g_prefs.font_id, g_prefs.font_size);
+	if (avail < wrap_widest())
+		avail = wrap_widest();
+#ifdef GEOMYS_UTF8
+	utf8 = gs->utf8_confirmed;
+#else
+	utf8 = false;
+#endif
 
 	{
 		FontInfo fi;
@@ -142,25 +159,39 @@ print_text_page(GopherState *gs, TPPrPort prPort,
 		    text[len - 1] == '\n'))
 			len--;
 
-		MoveTo(rPage.left,
-		    rPage.top + row_on_page * row_height +
-		    font_ascent);
-		if (len > 0)
-			DrawText(text, 0, (short)len);
+		/* One printed row per wrapped piece (an empty line
+		 * still takes a row) */
+		do {
+			seg = 0;
+			if (len > 0)
+				seg = wrap_row_len(text,
+				    len > 32000 ? 32000 : (short)len,
+				    avail, utf8);
 
-		row_on_page++;
-		if (row_on_page >= rows_per_page &&
-		    line + 1 < gs->text_line_count) {
-			PrClosePage(prPort);
-			PrOpenPage(prPort, 0L);
-			page_num++;
-			row_on_page = 0;
-			TextFont(g_prefs.font_id);
-			TextSize(g_prefs.font_size);
-			draw_header_footer(title, url,
-			    page_num, &rPage);
-		}
+			if (row_on_page >= rows_per_page) {
+				PrClosePage(prPort);
+				PrOpenPage(prPort, 0L);
+				page_num++;
+				row_on_page = 0;
+				TextFont(g_prefs.font_id);
+				TextSize(g_prefs.font_size);
+				draw_header_footer(title, url,
+				    page_num, &rPage);
+			}
+
+			MoveTo(rPage.left,
+			    rPage.top + row_on_page * row_height +
+			    font_ascent);
+			if (seg > 0)
+				DrawText(text, 0, seg);
+			row_on_page++;
+
+			text += seg;
+			len -= seg;
+		} while (len > 0);
 	}
+
+	wrap_flush_widths();
 }
 
 static void

@@ -92,16 +92,17 @@
 /* separator = 5 */
 #define OPT_MENU_DETAILS    6   /* "Show/Hide Details" toggle */
 #define OPT_MENU_STATUS_BAR 7   /* "Show/Hide Status Bar" toggle */
-/* separator = 8 */
+#define OPT_MENU_WRAP       8   /* "Wrap Long Lines" checkmark */
+/* separator = 9 */
 #ifdef GEOMYS_GOPHER_PLUS
-#define OPT_MENU_GOPHER_PLUS 9  /* "Turn Gopher+ On/Off" toggle */
-/* separator = 10 */
-#define OPT_MENU_HOME       11
-#define OPT_MENU_DNS        12
+#define OPT_MENU_GOPHER_PLUS 10 /* "Turn Gopher+ On/Off" toggle */
+/* separator = 11 */
+#define OPT_MENU_HOME       12
+#define OPT_MENU_DNS        13
 #else
 /* Gopher+ items deleted at startup; Home/DNS shift up */
-#define OPT_MENU_HOME       9
-#define OPT_MENU_DNS        10
+#define OPT_MENU_HOME       10
+#define OPT_MENU_DNS        11
 #endif
 
 /* Font submenu items */

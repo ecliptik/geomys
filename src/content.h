@@ -92,6 +92,12 @@ short content_visible_rows(void);
 /* Update font from prefs — recalculates row height */
 void content_update_font(void);
 
+/* Apply a Wrap Long Lines pref change to win (rewrap, scroll bars, redraw) */
+void content_wrap_changed(WindowPtr win);
+
+/* True if a wrapped row's source line continues on the next row */
+Boolean content_row_continues(short row);
+
 /* Recalculate max content width for horizontal scrollbar */
 void content_recalc_width(WindowPtr win);
 
