@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-11-04
+
 ### Added
 
 - Options > Wrap Long Lines wraps text pages to the window width, so a long line reads without scrolling sideways. Lines break at a space (a word wider than the window is split) and rewrap when you resize the window or change the font, keeping the same line at the top. Copy rejoins the wrapped pieces into the original lines, and Find matches a phrase even when the wrap splits it across rows. Off by default, since unwrapped pages keep ASCII art and tables intact. Directory pages never wrap. The setting is saved in preferences (version 9) and applies to every window. While it is on, the horizontal scroll bar is dimmed on text pages and Zoom uses the full screen width. Wrapping needs 2 bytes per line of the page; if that memory isn't free, the page stays unwrapped.
