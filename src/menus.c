@@ -312,6 +312,11 @@ init_menus(void)
 		    "\pHide Status Bar" :
 		    "\pShow Status Bar");
 
+	/* Wrap Long Lines checkmark */
+	if (options_menu)
+		CheckItem(options_menu, OPT_MENU_WRAP,
+		    g_prefs.wrap_lines != 0);
+
 	/* Cmd+K for Show Clipboard is always-on in the resource */
 
 #ifdef GEOMYS_GOPHER_PLUS
@@ -339,8 +344,8 @@ init_menus(void)
 	 * conditionally in main.h to account for the shift. */
 #ifndef GEOMYS_GOPHER_PLUS
 	if (options_menu) {
-		DeleteMenuItem(options_menu, 10); /* separator after Gopher+ */
-		DeleteMenuItem(options_menu, 9);  /* Gopher+ item */
+		DeleteMenuItem(options_menu, 11); /* separator after Gopher+ */
+		DeleteMenuItem(options_menu, 10); /* Gopher+ item */
 	}
 #endif
 #ifndef GEOMYS_STYLES
@@ -1580,6 +1585,31 @@ handle_menu(long menu_id)
 						GetPort(&save);
 						SetPort(s->window);
 						content_resize(s->window);
+						InvalRect(&s->window->portRect);
+						SetPort(save);
+					}
+				}
+			}
+			break;
+		case OPT_MENU_WRAP:
+			g_prefs.wrap_lines = !g_prefs.wrap_lines;
+			if (options_menu)
+				CheckItem(options_menu, OPT_MENU_WRAP,
+				    g_prefs.wrap_lines != 0);
+			prefs_save(&g_prefs);
+			/* Front window now; the others rewrap on the
+			 * update event this queues for them */
+			if (g_window)
+				content_wrap_changed(g_window);
+			{
+				short wi;
+				for (wi = 0; wi < GEOMYS_MAX_WINDOWS; wi++) {
+					BrowserSession *s = session_get(wi);
+					if (s && s->window &&
+					    s->window != g_window) {
+						GrafPtr save;
+						GetPort(&save);
+						SetPort(s->window);
 						InvalRect(&s->window->portRect);
 						SetPort(save);
 					}

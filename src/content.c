@@ -23,6 +23,7 @@
 #include "theme.h"
 #include "color.h"
 #include "gopher_icons.h"
+#include "wrap.h"
 #ifdef GEOMYS_OFFSCREEN
 #include "offscreen.h"
 #endif
@@ -200,6 +201,49 @@ static ControlActionUPP g_hscroll_upp = 0L;
 static void content_calc_max_width(WindowPtr win);
 static void content_update_hscroll(WindowPtr win);
 
+/* Page type being shown: during downloads the previous page's data
+ * is preserved, so use dl_prev_page and scrolling/drawing still work. */
+static short
+cur_page_type(void)
+{
+	short ptype;
+
+	if (!g_page)
+		return -1;
+	ptype = g_page->page_type;
+#ifdef GEOMYS_DOWNLOAD
+	if (ptype == PAGE_DOWNLOAD || ptype == PAGE_IMAGE)
+		ptype = g_page->dl_prev_page;
+#endif
+	return ptype;
+}
+
+static Boolean
+is_text_type(short ptype)
+{
+	return ptype == PAGE_TEXT
+#ifdef GEOMYS_HTML
+	    || ptype == PAGE_HTML
+#endif
+	    ;
+}
+
+/*
+ * ---- Line wrap (Options > Wrap Long Lines) ----
+ * The break rule and index live in wrap.c; wrap_sync (below) decides
+ * when to wrap, at what width, and keeps scrolling in step.
+ */
+
+/* True when the current page is drawn wrapped */
+static Boolean
+wrap_active(void)
+{
+	extern GeomysPrefs g_prefs;
+
+	return g_prefs.wrap_lines && g_page && g_page->wrap_first &&
+	    g_page->wrap_width > 0 && is_text_type(cur_page_type());
+}
+
 /* Count total rows in current page */
 static short
 count_rows(void)
@@ -208,23 +252,51 @@ count_rows(void)
 
 	if (!g_page)
 		return 0;
-	ptype = g_page->page_type;
-#ifdef GEOMYS_DOWNLOAD
-	/* During downloads, the previous page's data is preserved.
-	 * Use dl_prev_page so scrolling and drawing still work. */
-	if (ptype == PAGE_DOWNLOAD || ptype == PAGE_IMAGE)
-		ptype = g_page->dl_prev_page;
-#endif
+	ptype = cur_page_type();
 	if (ptype == PAGE_DIRECTORY)
 		return g_page->item_count;
-	if (ptype == PAGE_TEXT
-#ifdef GEOMYS_HTML
-	    || ptype == PAGE_HTML
-#endif
-	    )
-		return g_page->text_line_count;
+	if (is_text_type(ptype))
+		return wrap_active() ? g_page->wrap_rows :
+		    g_page->text_line_count;
 	return 0;
 }
+
+/*
+ * text_row_span - screen row `row` of a text page: sets *start and
+ * returns the row's length in bytes. Unwrapped, a row is a line.
+ */
+static short
+text_row_span(short row, const char **start)
+{
+	if (wrap_active())
+		return wrap_row_span(g_page, row, start);
+	return wrap_text_line(g_page, row, start);
+}
+
+static Boolean
+wrap_page_utf8(void)
+{
+#ifdef GEOMYS_UTF8
+	return g_page->utf8_confirmed ? true : false;
+#else
+	return false;
+#endif
+}
+
+/* Forget the page's wrap layout (it is rebuilt on the next sync) */
+static void
+wrap_invalidate(void)
+{
+	if (g_page) {
+		g_page->wrap_lines = 0;
+		g_page->wrap_rows = 0;
+		g_page->wrap_width = 0;
+		g_page->wrap_text_len = -1;
+	}
+	wrap_forget_cursor();
+}
+
+static Boolean wrap_sync(WindowPtr win);
 
 void
 content_mark_dirty(short row)
@@ -350,6 +422,7 @@ void
 content_set_page(GopherState *gs)
 {
 	g_page = gs;
+	wrap_invalidate();
 	g_scroll_pos = 0;
 	g_hscroll_pos = 0;
 	g_content_max_width = 0;
@@ -390,6 +463,7 @@ content_update_scroll(WindowPtr win)
 	if (!g_scrollbar)
 		return;
 
+	wrap_sync(win);
 	total = count_rows();
 	vis = visible_rows(win);
 	max_val = total - vis;
@@ -1499,8 +1573,10 @@ content_draw_text_row(WindowPtr win, short line_index,
 		return;
 	if (!g_page->text_buf || !g_page->text_lines)
 		return;
+	/* line_index is a screen row: a source line, or one piece of
+	 * a wrapped line */
 	if (line_index < 0 ||
-	    line_index >= g_page->text_line_count)
+	    line_index >= count_rows())
 		return;
 
 	r = *content_r;
@@ -1533,25 +1609,8 @@ content_draw_text_row(WindowPtr win, short line_index,
 	TextFont(g_font_id);
 	TextSize(g_font_size);
 
-	/* Get line start and length from index */
-	line_start = g_page->text_buf +
-	    g_page->text_lines[line_index];
-	if (line_index + 1 < g_page->text_line_count) {
-		/* Line ends at \r before next line start */
-		line_len = (short)(g_page->text_lines[
-		    line_index + 1] -
-		    g_page->text_lines[line_index] - 1);
-	} else {
-		/* Last line — ends at text_len */
-		line_len = (short)(g_page->text_len -
-		    g_page->text_lines[line_index]);
-		/* Strip trailing \r if present */
-		if (line_len > 0 &&
-		    line_start[line_len - 1] == '\r')
-			line_len--;
-	}
-	if (line_len < 0)
-		line_len = 0;
+	/* Get the row's bytes (whole line, or a wrapped piece) */
+	line_len = text_row_span(line_index, &line_start);
 
 #if defined(GEOMYS_UTF8) || defined(GEOMYS_CP437)
 	{
@@ -1611,6 +1670,11 @@ content_draw(WindowPtr win)
 	short dirty_lo = 32767;  /* lowest drawn row (screen pos) */
 	short dirty_hi = -1;     /* highest drawn row (screen pos) */
 #endif
+
+	/* Rewrap first if the width, font or text changed; it can
+	 * change the row count, so the scroll bar follows. */
+	if (wrap_sync(win))
+		content_update_scroll(win);
 
 	/* If no explicit dirty marks, treat as full redraw.
 	 * This ensures callers that don't mark dirty still
@@ -1771,7 +1835,7 @@ content_draw(WindowPtr win)
 		if (!g_page->text_buf || !g_page->text_lines)
 			goto done;
 
-		text_end = g_page->text_line_count;
+		text_end = count_rows();
 		if (end_row > text_end)
 			end_row = text_end;
 
@@ -2120,27 +2184,13 @@ content_row_text(short row, char *buf, short bufsiz)
 		const char *line_start;
 		short line_len;
 
-		if (row < 0 ||
-		    row >= g_page->text_line_count)
+		if (row < 0 || row >= count_rows())
 			return 0;
 		if (!g_page->text_buf ||
 		    !g_page->text_lines)
 			return 0;
 
-		line_start = g_page->text_buf +
-		    g_page->text_lines[row];
-		if (row + 1 < g_page->text_line_count) {
-			line_len = (short)(
-			    g_page->text_lines[row + 1] -
-			    g_page->text_lines[row] - 1);
-		} else {
-			line_len = (short)(g_page->text_len -
-			    g_page->text_lines[row]);
-			if (line_len > 0 &&
-			    line_start[line_len - 1] == '\r')
-				line_len--;
-		}
-		if (line_len < 0) line_len = 0;
+		line_len = text_row_span(row, &line_start);
 		if (line_len >= bufsiz)
 			line_len = bufsiz - 1;
 
@@ -3264,6 +3314,149 @@ content_update_font(void)
 	}
 }
 
+/*
+ * wrap_sync - bring the wrap index in line with the pref, the page,
+ * the window width and the font, extending it over newly arrived
+ * lines. When the layout changes (wrap turned on or off, or a rewrap
+ * at a new width or font) the top source line stays in view and
+ * row-based state (selection, hover, horizontal scroll) is reset.
+ * Returns true if the row count or layout changed.
+ */
+static Boolean
+wrap_sync(WindowPtr win)
+{
+	extern GeomysPrefs g_prefs;
+	GopherState *gs = g_page;
+	Boolean was, now, want, utf8;
+	Boolean relayout = false, changed = false;
+	short top_line, avail, max_top, old_rows;
+	Rect r;
+	GrafPtr save;
+
+	if (!gs || !win)
+		return false;
+
+	was = wrap_active();
+	top_line = was ? wrap_line_of_row(gs, g_scroll_pos) : g_scroll_pos;
+
+	want = g_prefs.wrap_lines && is_text_type(cur_page_type()) &&
+	    gs->text_buf && gs->text_lines && gs->text_line_count > 0;
+
+	if (!want) {
+		if (gs->wrap_first)
+			gopher_free_wrap(gs);
+	} else {
+		content_get_rect(win, &r);
+		avail = r.right - r.left - CONTENT_LEFT_MARGIN * 2;
+		save = port_save_set(win);
+		wrap_load_widths(g_font_id, g_font_size);
+		SetPort(save);
+		if (avail < wrap_widest())
+			avail = wrap_widest();
+		utf8 = wrap_page_utf8();
+
+		/* New width, font or encoding, or the text was replaced
+		 * rather than appended to: wrap again from line 0 */
+		if (gs->wrap_width != avail ||
+		    gs->wrap_font_id != g_font_id ||
+		    gs->wrap_font_size != g_font_size ||
+		    gs->wrap_utf8 != utf8 ||
+		    gs->text_line_count < gs->wrap_lines ||
+		    gs->text_len < gs->wrap_text_len) {
+			if (gs->wrap_width != 0)
+				relayout = true;
+			gs->wrap_lines = 0;
+			gs->wrap_rows = 0;
+			gs->wrap_text_len = -1;
+			gs->wrap_width = avail;
+			gs->wrap_font_id = g_font_id;
+			gs->wrap_font_size = g_font_size;
+			gs->wrap_utf8 = utf8;
+			wrap_forget_cursor();
+		}
+		if (gs->wrap_lines != gs->text_line_count ||
+		    gs->wrap_text_len != gs->text_len) {
+			old_rows = gs->wrap_rows;
+			wrap_extend(gs);
+			if (gs->wrap_rows != old_rows) {
+				content_mark_all_dirty();
+				changed = true;
+			}
+		}
+	}
+
+	now = wrap_active();
+	if (was == now && !relayout)
+		return changed;
+
+	/* Layout changed: keep the top source line at the top */
+	wrap_forget_cursor();
+	if (now)
+		g_scroll_pos = top_line < gs->wrap_lines ?
+		    gs->wrap_first[top_line] : gs->wrap_rows;
+	else
+		g_scroll_pos = top_line;
+	max_top = count_rows() - visible_rows(win);
+	if (max_top < 0)
+		max_top = 0;
+	if (g_scroll_pos > max_top)
+		g_scroll_pos = max_top;
+	if (g_scroll_pos < 0)
+		g_scroll_pos = 0;
+
+	g_hscroll_pos = 0;
+	g_measured_rows = 0;
+	g_content_max_width = 0;
+	if (!now)
+		content_calc_max_width(win);
+
+	g_hover_row = -1;
+	g_selected_row = -1;
+#ifdef GEOMYS_CLIPBOARD
+	g_sel.active = 0;
+	g_sel.selecting = 0;
+	g_find_last_row = -1;
+#endif
+	content_invalidate_shadow();
+	content_mark_all_dirty();
+	return true;
+}
+
+/*
+ * content_wrap_changed - apply a change to the Wrap Long Lines pref
+ * to the front window: rewrap (or unwrap), fix both scroll bars and
+ * redraw. Other windows catch up when they next draw.
+ */
+void
+content_wrap_changed(WindowPtr win)
+{
+	GrafPtr save;
+
+	if (!win)
+		return;
+	save = port_save_set(win);
+	wrap_sync(win);
+	content_update_scroll(win);
+	content_draw(win);
+	SetPort(save);
+}
+
+/*
+ * content_row_continues - true if screen row `row` is a wrapped piece
+ * whose source line goes on in the next row. Copy joins such rows
+ * without a line break.
+ */
+Boolean
+content_row_continues(short row)
+{
+	short line;
+
+	if (!wrap_active() || row < 0 || row + 1 >= g_page->wrap_rows)
+		return false;
+	line = wrap_line_of_row(g_page, row);
+	return row + 1 < g_page->wrap_first[line + 1];
+}
+
 void
 content_recalc_width(WindowPtr win)
 {
@@ -3316,6 +3509,9 @@ content_row_height(void)
 short
 content_get_max_width(void)
 {
+	/* Wrapped text fills any width: zoom to the full screen */
+	if (wrap_active())
+		return 32000;
 	return g_content_max_width;
 }
 
@@ -3663,9 +3859,9 @@ Boolean
 content_find(const char *query)
 {
 	short total, start, i, row;
-	char buf[256];
+	char buf[768];
 	const char *match;
-	short qlen, col;
+	short qlen, col, len0, blen, next, end_row, end_col;
 
 	if (!query || !query[0])
 		return false;
@@ -3691,13 +3887,43 @@ content_find(const char *query)
 	for (i = 0; i < total; i++) {
 		row = (start + i) % total;
 
+		/* Search this row plus as much of the rows its wrapped
+		 * line continues onto as a match starting here could
+		 * reach, so a phrase split by Wrap Long Lines is found.
+		 * Unwrapped, a row is a whole line and nothing is added. */
 		buf[0] = '\0';
-		content_row_text(row, buf, sizeof(buf));
+		len0 = content_row_text(row, buf, 256);
+		blen = len0;
+		next = row;
+		while (blen < len0 + qlen && content_row_continues(next) &&
+		    blen + 256 <= (short)sizeof(buf)) {
+			next++;
+			blen += content_row_text(next, buf + blen, 256);
+		}
 
 		match = ci_strstr(buf, query);
+		/* Only matches that start on this row; later ones are
+		 * found when their own row comes up */
+		if (match && match - buf >= len0)
+			match = 0L;
 		if (match) {
 			/* Found — record position */
 			g_find_last_row = row;
+
+			/* Where the match ends: walk the rows it spans */
+			end_row = row;
+			end_col = (short)(match - buf) + qlen;
+			{
+				short rl = len0;
+				char tmp[256];
+
+				while (end_col > rl && end_row < next) {
+					end_col -= rl;
+					end_row++;
+					rl = content_row_text(end_row, tmp,
+					    sizeof(tmp));
+				}
+			}
 
 			/* Scroll to make match visible, centered */
 			{
@@ -3714,8 +3940,8 @@ content_find(const char *query)
 			g_sel.selecting = 0;
 			g_sel.anchor_row = row;
 			g_sel.anchor_col = col;
-			g_sel.extent_row = row;
-			g_sel.extent_col = col + qlen;
+			g_sel.extent_row = end_row;
+			g_sel.extent_col = end_col;
 			g_sel.word_mode = 0;
 			g_hover_row = -1;
 			content_mark_all_dirty();
@@ -3772,6 +3998,12 @@ content_measure_new_rows(WindowPtr win, short total)
 {
 	short i, w, from;
 	GrafPtr save;
+
+	/* A wrapped page has no horizontal extent; index the new
+	 * lines instead. */
+	wrap_sync(win);
+	if (wrap_active())
+		return;
 
 	from = g_measured_rows;
 	if (!g_page || from >= total)
@@ -3872,6 +4104,10 @@ content_calc_max_width(WindowPtr win)
 
 	if (!g_page)
 		return;
+	if (wrap_active()) {
+		g_content_max_width = 0;
+		return;
+	}
 
 	total = count_rows();
 
@@ -3987,8 +4223,10 @@ content_update_hscroll(WindowPtr win)
 	visible_w = r.right - r.left;
 
 	max_val = g_content_max_width - visible_w;
-	if (max_val < 0)
+	if (max_val < 0 || wrap_active())
 		max_val = 0;
+	if (g_hscroll_pos > max_val)
+		g_hscroll_pos = max_val;
 
 	SetControlMaximum(g_hscrollbar, max_val);
 	SetControlValue(g_hscrollbar, g_hscroll_pos);

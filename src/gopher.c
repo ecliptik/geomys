@@ -56,6 +56,23 @@ gopher_init(GopherState *gs)
 	gs->cso_last_entry = -1;
 }
 
+/*
+ * Free the line wrap index (built by content.c over text_lines).
+ */
+void
+gopher_free_wrap(GopherState *gs)
+{
+	if (gs->wrap_first) {
+		DisposePtr((Ptr)gs->wrap_first);
+		gs->wrap_first = 0L;
+	}
+	gs->wrap_cap = 0;
+	gs->wrap_lines = 0;
+	gs->wrap_rows = 0;
+	gs->wrap_width = 0;
+	gs->wrap_text_len = -1;
+}
+
 void
 gopher_cleanup(GopherState *gs)
 {
@@ -74,6 +91,7 @@ gopher_cleanup(GopherState *gs)
 		DisposePtr((Ptr)gs->text_lines);
 		gs->text_lines = 0L;
 	}
+	gopher_free_wrap(gs);
 #ifdef GEOMYS_GOPHER_PLUS
 	if (gs->gplus_cache) {
 		DisposePtr((Ptr)gs->gplus_cache);
@@ -113,6 +131,7 @@ gopher_clear_page(GopherState *gs)
 		gs->text_lines = 0L;
 	}
 	gs->text_line_count = 0;
+	gopher_free_wrap(gs);
 
 #ifdef GEOMYS_DOWNLOAD
 	if (gs->dl_refnum) {

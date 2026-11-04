@@ -29,7 +29,7 @@
 void
 clipboard_copy_content(WindowPtr win)
 {
-	short sr, sc, er, ec, row;
+	short sr, sc, er, ec, row, brk, tail_brk = 0;
 	Handle h;
 	long len;
 
@@ -79,8 +79,13 @@ clipboard_copy_content(WindowPtr win)
 		if (copy_len < 0)
 			copy_len = 0;
 
+		/* A wrapped row whose line goes on in the next row
+		 * joins it directly: rows keep their break spaces, so
+		 * the copy is the original line. */
+		brk = (row < er && content_row_continues(row)) ? 0 : 1;
+
 		/* Grow handle for this chunk + \r */
-		SetHandleSize(h, len + copy_len + 1);
+		SetHandleSize(h, len + copy_len + brk);
 		if (MemError() != noErr)
 			break;
 
@@ -88,13 +93,15 @@ clipboard_copy_content(WindowPtr win)
 		p = *h + len;
 		if (copy_len > 0)
 			memcpy(p, buf + copy_start, copy_len);
-		p[copy_len] = '\r';
+		if (brk)
+			p[copy_len] = '\r';
 		HUnlock(h);
-		len += copy_len + 1;
+		len += copy_len + brk;
+		tail_brk = brk;
 	}
 
 	/* Strip trailing \r */
-	if (len > 0)
+	if (len > 0 && tail_brk)
 		len--;
 
 	if (len > 0) {

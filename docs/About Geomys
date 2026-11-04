@@ -111,7 +111,8 @@ Features
     TokyoNight, Dracula, Nord, Monokai, Gruvbox,
     Amber CRT, System 7, Green Screen, Classic
   - Find in Page (Cmd-F) with Find Again (Cmd-G)
-  - Print support (Cmd-P) via Printing Manager
+  - Print support (Cmd-P) via Printing Manager;
+    long text lines wrap to the paper width
   - Text selection and copy to clipboard (Cmd-C)
   - Keyboard link navigation with Up/Down arrows
   - Save Page As (Cmd-S) for text and directory pages
@@ -133,7 +134,8 @@ Features
   - 8 fonts (Monaco, Geneva, Chicago, Courier,
     New York; Helvetica, Times, Palatino on System 7)
     with independent size selection (9, 10, 12, 14)
-  - Horizontal and vertical scrolling
+  - Horizontal and vertical scrolling, or
+    wrapped long lines on text pages
   - Double-buffered rendering eliminates screen flash
   - Apple HIG compliant dialogs (default button
     outlines, Cmd-. cancel, tab field cycling)
@@ -381,6 +383,18 @@ page and display settings.
   windows. The status bar shows hover hints with
   Gopher URIs and file information.
 
+  Wrap Long Lines
+  ~~~~~~~~~~~~~~~
+  When checked, lines on text pages that are wider
+  than the window wrap at a space to the next row,
+  and rewrap when you resize the window or change
+  the font. Copy keeps the original lines, and
+  Find matches across wrapped rows. When
+  unchecked (the default), long lines run past the
+  edge and you scroll horizontally, which keeps
+  ASCII art and tables intact. Directory pages
+  never wrap.
+
 All preferences are saved across launches.
 
 
@@ -433,9 +447,10 @@ Troubleshooting
   Window too small for content
   Drag the grow box in the lower-right corner to
   resize the window. Use horizontal scrolling
-  (Left/Right arrows) for wide content. Toggle
-  Show Details off in the Options menu to reduce
-  line width on directory pages.
+  (Left/Right arrows) for wide content, or turn on
+  Wrap Long Lines in the Options menu for text
+  pages. Toggle Show Details off in the Options
+  menu to reduce line width on directory pages.
 
   Preferences file has no custom icon (System 6)
   On System 6, the Geomys Preferences file may show

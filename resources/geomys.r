@@ -95,6 +95,7 @@ resource 'MENU' (132, "Options") {
 		"-", noIcon, noKey, noMark, plain;
 		"Show Details", noIcon, noKey, noMark, plain;
 		"Show Status Bar", noIcon, noKey, noMark, plain;
+		"Wrap Long Lines", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
 		"Turn Gopher+ On", noIcon, noKey, noMark, plain;
 		"-", noIcon, noKey, noMark, plain;

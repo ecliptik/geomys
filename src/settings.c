@@ -53,6 +53,7 @@ prefs_defaults(GeomysPrefs *prefs)
 	prefs->theme_id = 0;  /* THEME_LIGHT */
 	prefs->show_status_bar = 1;  /* visible by default */
 	prefs->gopher_plus = 0;      /* off by default */
+	prefs->wrap_lines = 0;       /* off by default */
 }
 
 void
@@ -132,6 +133,11 @@ prefs_load(GeomysPrefs *prefs)
 				prefs->page_style = STYLE_TURBOGOPHER;
 			else
 				prefs->page_style = STYLE_TURBOGOPHER;
+			prefs->version = 8;
+		}
+		/* v8 -> v9: added wrap_lines toggle (off) */
+		if (prefs->version == 8) {
+			prefs->wrap_lines = 0;
 			prefs->version = PREFS_VERSION;
 		}
 		if (prefs->version != PREFS_VERSION)
@@ -139,6 +145,7 @@ prefs_load(GeomysPrefs *prefs)
 	}
 
 	/* Defensive clamp on anything out of range after migrations. */
+	prefs->wrap_lines = prefs->wrap_lines ? 1 : 0;
 	if (prefs->page_style < STYLE_TURBOGOPHER ||
 	    prefs->page_style > STYLE_RFC1436)
 		prefs->page_style = STYLE_TURBOGOPHER;
