@@ -1217,6 +1217,8 @@ main_event_loop(void)
 #ifdef GEOMYS_TALKIP
 		talkip_idle();	/* talkip runs in the app: process datagrams, run timers */
 #endif
+		/* An open Clipboard window follows the scrap */
+		clipboard_window_refresh();
 
 		switch (event.what) {
 		case nullEvent:

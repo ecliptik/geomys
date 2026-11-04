@@ -20,6 +20,8 @@ void menu_set_item_sicn(MenuHandle menu, short item,
  * non-editable). Used by main event loop for update/close. */
 WindowPtr clipboard_window_ptr(void);
 void clipboard_window_activate(Boolean active);
+/* Reload an open Clipboard window if the scrap changed (event loop) */
+void clipboard_window_refresh(void);
 void clipboard_window_update(WindowPtr win);
 void clipboard_window_close(void);
 void clipboard_window_click(WindowPtr win, Point where);

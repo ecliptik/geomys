@@ -709,6 +709,7 @@ static WindowPtr g_clip_window = nil;
 static TEHandle g_clip_te = nil;
 static ControlHandle g_clip_vscroll = nil;
 static ControlHandle g_clip_hscroll = nil;
+static short g_clip_scrap_count;   /* scrapCount last shown */
 
 /* Recalculate TE view/dest rects from window portRect */
 static void
@@ -904,17 +905,100 @@ clip_resize(void)
 	}
 }
 
+/*
+ * clip_load_scrap - put the desk scrap's TEXT in the Clipboard window,
+ * scrolled back to the top-left. Port must be the window.
+ */
 static void
-do_show_clipboard(void)
+clip_load_scrap(void)
 {
 	Handle scrap_h;
 	long scrap_len, scrap_offset;
+	Rect view_r, dest_r;
+
+	/* Get clipboard text */
+	scrap_len = GetScrap(nil, 'TEXT', &scrap_offset);
+	if (scrap_len > 0) {
+		if (scrap_len > 4096)
+			scrap_len = 4096;
+		scrap_h = NewHandle(scrap_len);
+		if (scrap_h) {
+			long got;
+
+			/* GetScrap resizes scrap_h to the *full* scrap
+			 * length (ignoring our 4096 pre-size) and returns
+			 * it, or a negative Scrap Manager error.  Cap the
+			 * displayed length and shrink the handle back so a
+			 * large cross-app scrap can't blow the heap or
+			 * exceed TextEdit's limit; on error don't set
+			 * garbage text (P2-7). */
+			got = GetScrap(scrap_h, 'TEXT', &scrap_offset);
+			if (got > 0 && MemError() == noErr) {
+				if (got > scrap_len)
+					got = scrap_len;   /* keep 4096 cap */
+				if (got > 32000)
+					got = 32000;       /* TESetText max */
+				SetHandleSize(scrap_h, got);
+				if (MemError() == noErr) {
+					HLock(scrap_h);
+					TESetText(*scrap_h, got, g_clip_te);
+					HUnlock(scrap_h);
+				}
+			}
+			DisposeHandle(scrap_h);
+		}
+	} else {
+		TESetText("(Clipboard is empty.)", 21,
+		    g_clip_te);
+	}
+	g_clip_scrap_count = InfoScrap()->scrapCount;
+
+	/* New contents start at the top-left */
+	clip_calc_rects(&view_r, &dest_r);
+	(*g_clip_te)->viewRect = view_r;
+	(*g_clip_te)->destRect = dest_r;
+	TECalText(g_clip_te);
+	if (g_clip_vscroll)
+		SetControlValue(g_clip_vscroll, 0);
+	if (g_clip_hscroll)
+		SetControlValue(g_clip_hscroll, 0);
+	clip_update_scroll();
+}
+
+/*
+ * clipboard_window_refresh - if the Clipboard window is open and the
+ * scrap changed since it was filled, show the new contents. Called
+ * once per event loop pass: the scrapCount compare is cheap and
+ * catches every Copy, Cut and Copy URL here, and another application's
+ * copy once we resume (LoadScrap).
+ */
+void
+clipboard_window_refresh(void)
+{
+	GrafPtr save;
+
+	if (!g_clip_window || !g_clip_te)
+		return;
+	if (InfoScrap()->scrapCount == g_clip_scrap_count)
+		return;
+
+	GetPort(&save);
+	SetPort(g_clip_window);
+	clip_load_scrap();
+	InvalRect(&g_clip_window->portRect);
+	SetPort(save);
+}
+
+static void
+do_show_clipboard(void)
+{
 	Rect bounds, view_r, dest_r, scroll_r;
 	short mbar_h;
 	GrafPtr save;
 
-	/* If already open, just bring to front */
+	/* If already open, bring it to front with the current scrap */
 	if (g_clip_window) {
+		clipboard_window_refresh();
 		SelectWindow(g_clip_window);
 		return;
 	}
@@ -983,43 +1067,7 @@ do_show_clipboard(void)
 		return;
 	}
 
-	/* Get clipboard text */
-	scrap_len = GetScrap(nil, 'TEXT', &scrap_offset);
-	if (scrap_len > 0) {
-		if (scrap_len > 4096)
-			scrap_len = 4096;
-		scrap_h = NewHandle(scrap_len);
-		if (scrap_h) {
-			long got;
-
-			/* GetScrap resizes scrap_h to the *full* scrap
-			 * length (ignoring our 4096 pre-size) and returns
-			 * it, or a negative Scrap Manager error.  Cap the
-			 * displayed length and shrink the handle back so a
-			 * large cross-app scrap can't blow the heap or
-			 * exceed TextEdit's limit; on error don't set
-			 * garbage text (P2-7). */
-			got = GetScrap(scrap_h, 'TEXT', &scrap_offset);
-			if (got > 0 && MemError() == noErr) {
-				if (got > scrap_len)
-					got = scrap_len;   /* keep 4096 cap */
-				if (got > 32000)
-					got = 32000;       /* TESetText max */
-				SetHandleSize(scrap_h, got);
-				if (MemError() == noErr) {
-					HLock(scrap_h);
-					TESetText(*scrap_h, got, g_clip_te);
-					HUnlock(scrap_h);
-				}
-			}
-			DisposeHandle(scrap_h);
-		}
-	} else {
-		TESetText("(Clipboard is empty.)", 21,
-		    g_clip_te);
-	}
-
-	clip_update_scroll();
+	clip_load_scrap();
 
 	SetPort(save);
 }
