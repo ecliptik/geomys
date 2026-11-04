@@ -3107,6 +3107,14 @@ content_scroll_to_top(void)
 	g_scroll_pos = 0;
 	g_hscroll_pos = 0;
 	g_selected_row = -1;
+	/* Every caller is starting a new page load into the same
+	 * GopherState, so content_set_page never runs. Drop the
+	 * width watermark and max too, or the incremental measure
+	 * skips the new page's first rows (they sit below the old
+	 * page's watermark) and keeps the old page's width, leaving
+	 * long text lines with no horizontal scroll range. */
+	g_measured_rows = 0;
+	g_content_max_width = 0;
 	content_mark_all_dirty();
 	if (g_scrollbar)
 		SetControlValue(g_scrollbar, 0);
@@ -3842,7 +3850,13 @@ content_measure_new_rows(WindowPtr win, short total)
 		}
 	}
 
-	g_measured_rows = total;
+	/* A text page's last row may be a partial line still arriving
+	 * (a long line split across TCP reads). Leave it below the
+	 * watermark so the next batch re-measures it at full length. */
+	if (g_page->page_type != PAGE_DIRECTORY && total > 0)
+		g_measured_rows = total - 1;
+	else
+		g_measured_rows = total;
 	SetPort(save);
 }
 
