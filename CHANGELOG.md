@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-29
+
+License notices only; Geomys works the same as in 1.3.5. Version 1.3.5 never got its downloads, so if you come from 1.3.4, the changes listed under 1.3.5 are new to you too.
+
+### Fixed
+
+- The complete copyright and license notices are back in `src/sysutil.c` and `src/sysutil.h`, which contain code from wallops by joshua stein. They were left out by mistake.
+- A new file, `THIRD-PARTY-NOTICES`, holds the notices for all code from other projects. It comes with every download: as "Third-Party Notices" on the disk image and in the StuffIt archive, and as plain text at the top of the BinHex file. The About window and the About text point to it.
+- The website said "MIT licensed". The license is ISC.
+- The download links in the README work again; they pointed at 1.3.5.
+- `scripts/release.sh` checks every download for the notices and stops if one is missing.
+
 ## [1.3.5] - 2026-11-04
 
 ### Added

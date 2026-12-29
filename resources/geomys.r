@@ -183,7 +183,7 @@ resource 'MENU' (140, "Directory") {
 
 /* About dialog — matches Flynn's layout with one extra description line */
 resource 'DLOG' (130, "About Geomys") {
-	{70, 100, 240, 400},
+	{70, 100, 276, 400},
 	dBoxProc,
 	invisible,
 	noGoAway,
@@ -196,7 +196,7 @@ resource 'DLOG' (130, "About Geomys") {
 resource 'DITL' (130, "About Geomys") {
 	{
 		/* 1: OK button */
-		{138, 115, 158, 185},
+		{174, 115, 194, 185},
 		Button { enabled, "OK" };
 
 		/* 2: Icon */
@@ -205,7 +205,7 @@ resource 'DITL' (130, "About Geomys") {
 
 		/* 3: App name + version */
 		{10, 55, 30, 280},
-		StaticText { disabled, "Geomys 1.3.5" };
+		StaticText { disabled, "Geomys 1.3.6" };
 
 		/* 4: Machine type (set at runtime) */
 		{33, 55, 49, 280},
@@ -224,8 +224,13 @@ resource 'DITL' (130, "About Geomys") {
 		StaticText { disabled, "https://github.com/ecliptik/geomys" };
 
 		/* 8: Default button outline (UserItem) */
-		{134, 111, 162, 189},
+		{170, 111, 198, 189},
 		UserItem { disabled };
+
+		/* 9: Third-party code */
+		{126, 15, 158, 290},
+		StaticText { disabled, "Includes code by joshua stein and others. "
+			"See Third-Party Notices." };
 	}
 };
 
@@ -1889,12 +1894,12 @@ data 'cicn' (275, "Refresh") {
 /* Version resource — shown in Finder Get Info (System 7) */
 resource 'vers' (1) {
 	0x01, 0x10, release, 0x00, verUS,
-	"1.3.5",
-	"Geomys 1.3.5 \0xA9 2025\0x962026"
+	"1.3.6",
+	"Geomys 1.3.6 \0xA9 2025\0x962026"
 };
 
 resource 'vers' (2) {
 	0x01, 0x10, release, 0x00, verUS,
-	"1.3.5",
+	"1.3.6",
 	"Gopher browser for classic Macintosh"
 };

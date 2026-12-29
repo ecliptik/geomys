@@ -368,9 +368,23 @@ with open('$BUILD_DIR/Geomys.bin', 'r+b') as f:
     f.write(bytes(hdr))
 "
 
+# Third-party copyright and license notices: in every download, no exceptions
+NOTICES_SRC="$SCRIPT_DIR/THIRD-PARTY-NOTICES"
+NOTICES_OUT="$BUILD_DIR/Third-Party Notices"
+if [ ! -s "$NOTICES_SRC" ]; then
+    echo "Error: $NOTICES_SRC is missing; the downloads must include it"
+    exit 1
+fi
+tr '\n' '\r' < "$NOTICES_SRC" > "$NOTICES_OUT"
+
 # Generate BinHex (.hqx) archive if macutils is available
 if command -v binhex >/dev/null 2>&1; then
-    binhex "$BUILD_DIR/Geomys.bin" > "$BUILD_DIR/Geomys.hqx"
+    # A .hqx holds one file, so the third-party notices go in front of the
+    # BinHex data as plain text. Decoders skip everything before the
+    # "(This file must be converted with BinHex 4.0)" line; macutils words
+    # that line differently, so it's set to the standard text.
+    { cat "$NOTICES_SRC"; echo; binhex "$BUILD_DIR/Geomys.bin" |
+        sed '1,5s/^(This file must be converted.*/(This file must be converted with BinHex 4.0)/'; } > "$BUILD_DIR/Geomys.hqx"
     echo "BinHex archive created: Geomys.hqx"
 else
     echo "Note: Install macutils for BinHex output: sudo apt install macutils"
@@ -391,6 +405,8 @@ if [ -f "$BUILD_DIR/Geomys.dsk" ]; then
         hcopy -r "$ABOUT_OUT" ":About Geomys"
         hattrib -t ttro -c ttxt ":About Geomys"
     fi
+    hcopy -r "$NOTICES_OUT" ":Third-Party Notices"
+    hattrib -t ttro -c ttxt ":Third-Party Notices"
     humount
 fi
 
@@ -405,8 +421,10 @@ if [ -x "$SIT_BIN" ] && [ -f "$MACBIN_SPLIT" ]; then
         cp "$ABOUT_OUT" "$STAGE/About Geomys"
         python3 "$MACBIN_SPLIT" make-info "$STAGE/About Geomys" ttro ttxt
     fi
+    cp "$NOTICES_OUT" "$STAGE/Third-Party Notices"
+    python3 "$MACBIN_SPLIT" make-info "$STAGE/Third-Party Notices" ttro ttxt
     rm -f "$BUILD_DIR/Geomys.sit"
-    if (cd "$STAGE" && "$SIT_BIN" -o "$BUILD_DIR/Geomys.sit" Geomys "About Geomys" >/dev/null); then
+    if (cd "$STAGE" && "$SIT_BIN" -o "$BUILD_DIR/Geomys.sit" Geomys "About Geomys" "Third-Party Notices" >/dev/null); then
         echo "Stuffit archive created: Geomys.sit"
     else
         echo "Warning: sit failed, skipping .sit artifact"

@@ -1,7 +1,7 @@
 =====================================================
                      Geomys
        A Gopher Browser for Macintosh
-                   Version 1.3.5
+                   Version 1.3.6
 =====================================================
 
 Browse Gopherspace from your classic Macintosh.
@@ -476,13 +476,22 @@ This project incorporates code from two open-source
 classic Macintosh applications by joshua stein:
 
   wallops - IRC client for classic Macintosh
-  MacTCP wrapper, DNS resolution, and utility
-  functions are used directly from this project.
+  The MacTCP wrapper and utility functions come
+  from this project.
 
   subtext - BBS server for classic Macintosh
-  Additional networking and utility code.
+  Shares the same MacTCP wrapper.
 
 Both projects are released under the ISC license.
+Copyright (c) 2020-2026 joshua stein.
+
+The MacTCP wrapper also contains code that is
+copyright (c) 1990-1992 by the University of
+Illinois Board of Trustees.
+
+The complete copyright and license notices are in
+the file "Third-Party Notices" that comes with
+Geomys.
 
 Geomys is a sibling project to Flynn, a Telnet and
 Finger client for classic Macintosh. Both share
